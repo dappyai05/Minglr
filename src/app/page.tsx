@@ -87,8 +87,9 @@ export default function HomePage() {
               Calm Botanical Prototype · Zero pressure
             </div>
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-[#1B4332]">
-              Take a breath, {profile.name.split(" ")[0]} — tonight will feel
-              easy.
+              {profile.name === "MBA Student" || !profile.name.trim()
+                ? "Take a breath — tonight will feel easy."
+                : `Take a breath, ${profile.name.split(" ")[0]} — tonight will feel easy.`}
             </h1>
             <p className="text-[#406253] text-base leading-relaxed font-medium">
               Skip the stiff elevator pitches. Pick a few friendly faces at{" "}

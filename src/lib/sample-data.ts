@@ -6,7 +6,7 @@ import {
 } from "@/types";
 
 export const DEFAULT_PROFILE: StudentProfile = {
-  name: "Alex Chen",
+  name: "MBA Student",
   headline: "MBA Candidate, Class of 2027",
   background:
     "4 years in management consulting focusing on digital payments & retail banking across Asia. Built go-to-market models for two regional digital wallets.",

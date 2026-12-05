@@ -15,7 +15,10 @@ import {
   SAMPLE_CONTACTS,
   SAMPLE_EVENT,
 } from "@/lib/sample-data";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  getSupabaseBrowserClient,
+  setSupabaseRuntimeConfig,
+} from "@/lib/supabase/client";
 
 export interface AuthUserInfo {
   id: string;
@@ -63,7 +66,16 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const STORAGE_KEY = "minglr_phase1_state_v2";
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
+export function AppProvider({
+  children,
+  supabaseUrl,
+  supabaseAnonKey,
+}: {
+  children: React.ReactNode;
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+}) {
+  setSupabaseRuntimeConfig(supabaseUrl, supabaseAnonKey);
   const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
   const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>("local");
 

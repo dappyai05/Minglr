@@ -541,8 +541,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="rounded-2xl bg-[#EAF2EC] p-4 text-sm text-[#1B4332] leading-relaxed font-medium">
-                &ldquo;Hey {profile.name.split(" ")[0]}! Gentle 5-minute
-                check-in from your chat with{" "}
+                &ldquo;Hey{" "}
+                {profile.name === "MBA Student" || !profile.name.trim()
+                  ? "there"
+                  : profile.name.split(" ")[0]}
+                ! Gentle 5-minute check-in from your chat with{" "}
                 <strong>{rescueTimer.attendeeName}</strong>. Need an easy
                 excuse to grab water and recharge? You&apos;re doing
                 great!&rdquo;

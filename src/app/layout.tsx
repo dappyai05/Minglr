@@ -3,6 +3,8 @@ import "./globals.css";
 import { AppProvider } from "@/lib/app-store";
 import { AppShell } from "@/components/app-shell";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "minglr — Your Calm MBA Networking Wingman",
   description:
@@ -36,7 +38,10 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased selection:bg-[#FFF3C4] selection:text-[#1B4332]">
-        <AppProvider>
+        <AppProvider
+          supabaseUrl={process.env.NEXT_PUBLIC_SUPABASE_URL}
+          supabaseAnonKey={process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        >
           <AppShell>{children}</AppShell>
         </AppProvider>
       </body>
