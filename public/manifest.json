@@ -1,0 +1,16 @@
+{
+  "name": "minglr — Calm MBA Networking Companion",
+  "short_name": "minglr",
+  "description": "Your calm, approachable AI wingman for MBA networking events.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3F5EF",
+  "theme_color": "#1B4332",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

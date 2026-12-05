@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Nunito", "Plus Jakarta Sans", ui-rounded, "SF Pro Rounded",
+      system-ui, -apple-system, sans-serif;
+    background-color: #f3f5ef;
+    color: #1b4332;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes wave-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-float {
+  animation: float-gentle 3.5s ease-in-out infinite;
+}
+
+.animate-wave-1 {
+  animation: wave-bar 0.9s ease-in-out infinite;
+}
+.animate-wave-2 {
+  animation: wave-bar 0.75s ease-in-out 0.15s infinite;
+}
+.animate-wave-3 {
+  animation: wave-bar 1s ease-in-out 0.3s infinite;
+}
+.animate-wave-4 {
+  animation: wave-bar 0.8s ease-in-out 0.45s infinite;
+}
