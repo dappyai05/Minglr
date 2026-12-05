@@ -51,6 +51,7 @@ export default function DiscoverPage() {
   const [showImporter, setShowImporter] = useState(false);
   const [showProfileSetup, setShowProfileSetup] = useState(false);
   const [pasteInput, setPasteInput] = useState("");
+  const [linkedinUrlsInput, setLinkedinUrlsInput] = useState("");
   const [replaceMode, setReplaceMode] = useState(true);
 
   // Inline Matching Profile / LinkedIn upload state
@@ -98,6 +99,8 @@ export default function DiscoverPage() {
     file?: File;
     text?: string;
     url?: string;
+    linkedinUrls?: string;
+    forceAppend?: boolean;
   }) => {
     setImporting(true);
     setImportError(null);
@@ -109,6 +112,7 @@ export default function DiscoverPage() {
       if (opts.file) formData.append("file", opts.file);
       if (opts.url) formData.append("url", opts.url);
       if (opts.text) formData.append("text", opts.text);
+      if (opts.linkedinUrls) formData.append("linkedinUrls", opts.linkedinUrls);
 
       const res = await fetch("/api/import", {
         method: "POST",
@@ -121,7 +125,7 @@ export default function DiscoverPage() {
       }
 
       const extracted = data.attendees as Attendee[];
-      if (replaceMode) {
+      if (replaceMode && !opts.forceAppend) {
         replaceAttendees(extracted);
       } else {
         addAttendees(extracted);
@@ -131,9 +135,12 @@ export default function DiscoverPage() {
       const connCount = extracted.filter((a) => a.tier === "connector").length;
 
       setPasteInput("");
+      setLinkedinUrlsInput("");
       setActiveTab(directCount > 0 ? "direct" : "all");
       setImportMessage(
-        `Gemini analyzed "${data.sourceSummary}" — found ${extracted.length} people (${directCount} Top Direct Matches · ${connCount} Super-Connectors)!`
+        `Gemini analyzed "${data.sourceSummary}" — found ${extracted.length} ${
+          extracted.length === 1 ? "person" : "people"
+        } (${directCount} Top Direct Matches · ${connCount} Super-Connectors)!`
       );
       setShowImporter(false);
     } catch (err) {
@@ -237,15 +244,29 @@ export default function DiscoverPage() {
     const trimmed = pasteInput.trim();
     if (!trimmed) {
       setImportError(
-        "Paste an event URL or a list of attendee names/roles first!"
+        "Paste an event URL, attendee LinkedIn URL(s), or a list of names/roles first!"
       );
       return;
     }
-    if (/^https?:\/\//i.test(trimmed)) {
+    if (/linkedin\.com\/in\//i.test(trimmed)) {
+      runLiveImport({ linkedinUrls: trimmed });
+    } else if (/^https?:\/\//i.test(trimmed)) {
       runLiveImport({ url: trimmed });
     } else {
       runLiveImport({ text: trimmed });
     }
+  };
+
+  const handleLinkedInQuickAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = linkedinUrlsInput.trim();
+    if (!trimmed || !/linkedin\.com\/in\//i.test(trimmed)) {
+      setImportError(
+        "Paste at least one LinkedIn profile URL (e.g. https://www.linkedin.com/in/username)."
+      );
+      return;
+    }
+    runLiveImport({ linkedinUrls: trimmed, forceAppend: true });
   };
 
   return (
@@ -494,6 +515,51 @@ export default function DiscoverPage() {
         )}
       </div>
 
+      {/* Quick Add Attendee via LinkedIn URL(s) */}
+      <form
+        onSubmit={handleLinkedInQuickAdd}
+        className="rounded-[2rem] bg-white border border-[#DDE5D7] p-4 sm:px-5 shadow-xs flex flex-col sm:flex-row sm:items-center gap-3"
+      >
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[#EAF2EC] text-[#1B4332] flex items-center justify-center">
+            <Link2 className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-xs font-extrabold text-[#1B4332]">
+              Add Attendee via LinkedIn URL
+            </div>
+            <div className="text-[11px] font-semibold text-[#52796F]">
+              Paste 1 or multiple LinkedIn profile links
+            </div>
+          </div>
+        </div>
+        <input
+          type="text"
+          value={linkedinUrlsInput}
+          onChange={(e) => setLinkedinUrlsInput(e.target.value)}
+          disabled={importing}
+          placeholder="https://www.linkedin.com/in/attendee-name (paste one or more separated by spaces or commas)"
+          className="flex-1 rounded-full border border-[#D4E0CE] bg-[#F7F9F4] px-4 py-2.5 text-sm text-[#1B4332] placeholder:text-[#7D9B8D] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] focus:bg-white"
+        />
+        <button
+          type="submit"
+          disabled={importing || !linkedinUrlsInput.trim()}
+          className="shrink-0 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2D6A4F] hover:bg-[#1B4332] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer transition-all"
+        >
+          {importing ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              Analyzing...
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-3.5 h-3.5" />
+              Add &amp; Rank
+            </>
+          )}
+        </button>
+      </form>
+
       {/* Magic "Paste Anything" Importer Drawer — Full Drag & Drop Enabled */}
       {showImporter && (
         <div
@@ -650,7 +716,7 @@ export default function DiscoverPage() {
                   rows={3}
                   value={pasteInput}
                   onChange={(e) => setPasteInput(e.target.value)}
-                  placeholder="Paste a public event URL (https://lu.ma/...) OR copy-paste raw attendee names, titles & companies here..."
+                  placeholder="Paste attendee LinkedIn URLs (https://www.linkedin.com/in/...), a public event URL (https://lu.ma/...), OR raw attendee names, titles & companies..."
                   className="w-full rounded-[1.5rem] border border-[#D4E0CE] bg-[#F7F9F4] px-4 py-3 text-sm text-[#1B4332] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] focus:bg-white"
                 />
                 <div className="flex justify-end">

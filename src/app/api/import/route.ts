@@ -51,12 +51,91 @@ async function lookupQuickFace(
   }
 }
 
+async function lookupLinkedInProfileViaSerper(
+  apiKey: string,
+  linkedinUrl: string
+): Promise<{
+  url: string;
+  slug: string;
+  nameHint: string;
+  title?: string;
+  snippet?: string;
+}> {
+  const slugMatch = linkedinUrl.match(/linkedin\.com\/in\/([^/?#]+)/i);
+  const slug = slugMatch ? decodeURIComponent(slugMatch[1]) : "";
+  const nameHint = slug
+    .replace(/-[0-9a-f]{6,}$/i, "")
+    .replace(/-\d+$/, "")
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+
+  if (!apiKey || apiKey === "your_serper_api_key_here") {
+    return { url: linkedinUrl, slug, nameHint };
+  }
+
+  try {
+    const res = await fetch("https://google.serper.dev/search", {
+      method: "POST",
+      headers: {
+        "X-API-KEY": apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        q: slug ? `site:linkedin.com/in/${slug}` : linkedinUrl,
+        num: 3,
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return { url: linkedinUrl, slug, nameHint };
+    const data = await res.json();
+    const organic = Array.isArray(data.organic) ? data.organic : [];
+    const hit =
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      organic.find((r: any) =>
+        String(r.link || "").toLowerCase().includes(slug.toLowerCase())
+      ) || organic[0];
+
+    return {
+      url: linkedinUrl,
+      slug,
+      nameHint,
+      title: hit?.title ? String(hit.title) : undefined,
+      snippet: hit?.snippet ? String(hit.snippet) : undefined,
+    };
+  } catch {
+    return { url: linkedinUrl, slug, nameHint };
+  }
+}
+
+function extractLinkedInProfileUrls(text: string): string[] {
+  const matches = text.match(
+    /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+/gi
+  );
+  if (!matches) return [];
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of matches) {
+    const normalized = raw.startsWith("http")
+      ? raw.replace(/\/+$/, "")
+      : `https://${raw.replace(/\/+$/, "")}`;
+    const key = normalized.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      cleaned.push(normalized);
+    }
+  }
+  return cleaned;
+}
+
 interface RawAiAttendee {
   name?: string;
   role?: string;
   company?: string;
   location?: string;
   photoUrl?: string;
+  linkedinUrl?: string;
   tier?: AttendeeTier;
   matchScore?: number;
   tags?: string[];
@@ -96,7 +175,22 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file") as File | null;
     const rawText = (formData.get("text") as string | null)?.trim() || "";
     const rawUrl = (formData.get("url") as string | null)?.trim() || "";
+    const rawLinkedIn =
+      (formData.get("linkedinUrls") as string | null)?.trim() || "";
     const profileRaw = formData.get("profile") as string | null;
+
+    const detectedLinkedInUrls = extractLinkedInProfileUrls(
+      [rawLinkedIn, rawUrl, rawText].filter(Boolean).join("\n")
+    );
+    const isLinkedInOnlyImport =
+      Boolean(rawLinkedIn) ||
+      (detectedLinkedInUrls.length > 0 &&
+        !file &&
+        (Boolean(rawUrl && /linkedin\.com\/in\//i.test(rawUrl)) ||
+          rawText
+            .split(/\s+/)
+            .filter(Boolean)
+            .every((tok) => /linkedin\.com\/in\//i.test(tok))));
 
     let profile: StudentProfile = DEFAULT_PROFILE;
     if (profileRaw) {
@@ -159,6 +253,30 @@ export async function POST(req: NextRequest) {
             .slice(0, 50000)}`,
         });
       }
+    } else if (isLinkedInOnlyImport && detectedLinkedInUrls.length > 0) {
+      sourceSummary =
+        detectedLinkedInUrls.length === 1
+          ? detectedLinkedInUrls[0]
+          : `${detectedLinkedInUrls.length} LinkedIn profiles`;
+      const serperKey = process.env.SERPER_API_KEY?.trim() || "";
+      const enriched = await Promise.all(
+        detectedLinkedInUrls.slice(0, 20).map((u) =>
+          lookupLinkedInProfileViaSerper(serperKey, u)
+        )
+      );
+      const formatted = enriched
+        .map(
+          (item, i) =>
+            `${i + 1}. LinkedIn URL: ${item.url}\n   Name hint from URL: ${
+              item.nameHint || "Unknown"
+            }${item.title ? `\n   Public Search Title: ${item.title}` : ""}${
+              item.snippet ? `\n   Public Bio Snippet: ${item.snippet}` : ""
+            }`
+        )
+        .join("\n\n");
+      parts.push({
+        text: `\n\n--- ATTENDEE LINKEDIN PROFILES TO IMPORT & RANK ---\nFor each profile below, preserve their exact LinkedIn URL in the "linkedinUrl" field, extract their real full name, current role, company, and location from the public search title/snippet (or name hint if snippet is unavailable), and rank them against the user's goals:\n\n${formatted}`,
+      });
     } else if (rawUrl) {
       sourceSummary = rawUrl;
       const pageText = await fetchPublicUrlText(rawUrl);
@@ -296,9 +414,14 @@ export async function POST(req: NextRequest) {
             raw.conversationFlow?.closing?.trim() ||
             "Wrap up warmly and ask to stay connected on LinkedIn.",
         },
-        linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
-          `${name} ${company}`
-        )}`,
+        linkedinUrl:
+          (raw.linkedinUrl && /^https?:\/\/.*linkedin\.com/i.test(raw.linkedinUrl)
+            ? raw.linkedinUrl.trim()
+            : isLinkedInOnlyImport && detectedLinkedInUrls[idx]
+            ? detectedLinkedInUrls[idx]
+            : `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+                `${name} ${company}`
+              )}`),
         met: false,
         shortlisted: tier === "direct" || (tier === "connector" && idx < 15),
         researchedLive: false,
