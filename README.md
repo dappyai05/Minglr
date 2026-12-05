@@ -11,7 +11,7 @@ Minglr turns intimidating networking events into calm, purposeful conversations.
 
 ## Tech Stack
 
-- **AI:** Google Gemini API (`@google/genai`)
+- **AI:** Google Gemini 4 (`gemini-4-hydrogen` via `@google/genai`) + Gemini Audio understanding
 - **Framework:** Next.js 15 (App Router, TypeScript, Tailwind CSS)
 - **Persistence & Auth (Optional):** Supabase (`@supabase/supabase-js`, `@supabase/ssr`) + local storage fallback
 - **Deployment:** Google Cloud Run (Docker standalone build)
